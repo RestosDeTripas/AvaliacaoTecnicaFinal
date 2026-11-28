@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Mail, UserRound } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Swal from 'sweetalert2';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -32,27 +33,44 @@ export default function Register() {
     setError('');
 
     if (!form.name.trim()) {
-      setError('O nome é obrigatório.');
+      const message = 'O nome é obrigatório.';
+      setError(message);
+      await Swal.fire({ icon: 'warning', title: 'Campo obrigatório', text: message });
       return;
     }
 
     const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
     if (!emailIsValid) {
-      setError('Informe um e-mail válido.');
+      const message = 'Informe um e-mail válido.';
+      setError(message);
+      await Swal.fire({ icon: 'warning', title: 'E-mail inválido', text: message });
       return;
     }
 
     if (form.password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres.');
+      const message = 'A senha deve ter pelo menos 6 caracteres.';
+      setError(message);
+      await Swal.fire({ icon: 'warning', title: 'Senha inválida', text: message });
       return;
     }
 
     try {
       setSubmitting(true);
       await register(form.name.trim(), form.email.trim(), form.password);
+      await Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Cadastro realizado',
+        showConfirmButton: false,
+        timer: 1800,
+        timerProgressBar: true,
+      });
       navigate('/dashboard', { replace: true });
     } catch (submitError) {
-      setError(submitError.message || 'Não foi possível criar sua conta.');
+      const message = submitError.message || 'Não foi possível criar sua conta.';
+      setError(message);
+      await Swal.fire({ icon: 'error', title: 'Erro ao cadastrar', text: message });
     } finally {
       setSubmitting(false);
     }

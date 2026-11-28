@@ -16,6 +16,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../services/api';
+import Swal from 'sweetalert2';
 
 const initialTaskForm = {
   titulo: '',
@@ -110,12 +111,16 @@ export default function Dashboard() {
     const peso = Number(disciplinaForm.peso_avaliacao);
 
     if (!nome) {
-      setErro('Informe o nome da disciplina.');
+      const message = 'Informe o nome da disciplina.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
 
     if (!Number.isInteger(peso) || peso < 1 || peso > 5) {
-      setErro('O peso da disciplina deve estar entre 1 e 5.');
+      const message = 'O peso da disciplina deve estar entre 1 e 5.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
 
@@ -129,8 +134,11 @@ export default function Dashboard() {
       setDisciplinas((atuais) => [...atuais, criada].sort((a, b) => a.nome.localeCompare(b.nome)));
       setDisciplinaForm({ nome: '', peso_avaliacao: '3' });
       setSucesso('Disciplina cadastrada com sucesso.');
+      await mostrarSucesso('Disciplina cadastrada');
     } catch (error) {
-      setErro(error.message || 'Não foi possível cadastrar a disciplina.');
+      const message = error.message || 'Não foi possível cadastrar a disciplina.';
+      setErro(message);
+      await mostrarErro(error, message);
     } finally {
       setSalvandoDisciplina(false);
     }
@@ -154,19 +162,27 @@ export default function Dashboard() {
     const peso = Number(tarefaForm.peso_avaliacao);
 
     if (!titulo) {
-      setErro('Informe o título da tarefa.');
+      const message = 'Informe o título da tarefa.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
     if (!tarefaForm.data_entrega) {
-      setErro('Informe a data de entrega.');
+      const message = 'Informe a data de entrega.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
     if (!Number.isInteger(peso) || peso < 1 || peso > 5) {
-      setErro('O peso da tarefa deve estar entre 1 e 5.');
+      const message = 'O peso da tarefa deve estar entre 1 e 5.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
     if (!Number.isInteger(disciplinaId) || disciplinaId <= 0) {
-      setErro('Selecione uma disciplina.');
+      const message = 'Selecione uma disciplina.';
+      setErro(message);
+      await mostrarErro(new Error(message), message);
       return;
     }
 
@@ -191,6 +207,7 @@ export default function Dashboard() {
           atuais.map((item) => item.id === enriquecida.id ? { ...item, ...enriquecida } : item),
         ));
         setSucesso('Tarefa atualizada com sucesso.');
+        await mostrarSucesso('Tarefa editada');
       } else {
         const criada = await apiRequest('/tarefas', {
           method: 'POST',
@@ -200,12 +217,15 @@ export default function Dashboard() {
         const enriquecida = enriquecerTarefa(criada);
         setTarefas((atuais) => ordenarPorPrioridade([...atuais, enriquecida]));
         setSucesso('Tarefa cadastrada com sucesso.');
+        await mostrarSucesso('Tarefa cadastrada');
       }
 
       setTarefaEmEdicao(null);
       setTarefaForm(initialTaskForm);
     } catch (error) {
-      setErro(error.message || 'Não foi possível salvar a tarefa.');
+      const message = error.message || 'Não foi possível salvar a tarefa.';
+      setErro(message);
+      await mostrarErro(error, message);
     } finally {
       setSalvandoTarefa(false);
     }
@@ -246,26 +266,62 @@ export default function Dashboard() {
       setTarefas((atuais) => ordenarPorPrioridade(
         atuais.map((item) => item.id === enriquecida.id ? enriquecida : item),
       ));
-      setSucesso(novoStatus === 'Concluída' ? 'Tarefa concluída.' : 'Tarefa reaberta.');
+      const message = novoStatus === 'Concluída' ? 'Tarefa concluída.' : 'Tarefa reaberta.';
+      setSucesso(message);
+      await mostrarSucesso(novoStatus === 'Concluída' ? 'Tarefa concluída' : 'Tarefa reaberta');
     } catch (error) {
-      setErro(error.message || 'Não foi possível alterar o status da tarefa.');
+      const message = error.message || 'Não foi possível alterar o status da tarefa.';
+      setErro(message);
+      await mostrarErro(error, message);
     }
   };
 
   const excluirTarefa = async (tarefa) => {
-    if (!window.confirm(`Excluir a tarefa "${tarefa.titulo}"?`)) return;
-
     setErro('');
     setSucesso('');
     try {
       await apiRequest(`/tarefas/${tarefa.id}`, { method: 'DELETE' });
       setTarefas((atuais) => atuais.filter((item) => item.id !== tarefa.id));
       setSucesso('Tarefa excluída com sucesso.');
+      await mostrarSucesso('Tarefa excluída');
 
       if (tarefaEmEdicao?.id === tarefa.id) cancelarEdicao();
     } catch (error) {
       setErro(error.message || 'Não foi possível excluir a tarefa.');
+      await mostrarErro(error, error.message);
     }
+  };
+
+  const confirmarExclusao = async (tarefa) => {
+    const result = await Swal.fire({
+      title: 'Tem certeza?',
+      text: 'Tem certeza que deseja excluir esta tarefa?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sim, excluir',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+    });
+
+    if (result.isConfirmed) {
+      await excluirTarefa(tarefa);
+    }
+  };
+
+  const mostrarSucesso = (title) => Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title,
+    showConfirmButton: false,
+    timer: 1800,
+    timerProgressBar: true,
+  });
+
+  const mostrarErro = (error, fallback) => {
+    const message = error?.message || fallback;
+    setErro?.(message);
+    return Swal.fire({ icon: 'error', title: 'Erro', text: message });
   };
 
   return (
@@ -528,7 +584,7 @@ export default function Dashboard() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => excluirTarefa(tarefa)}
+                        onClick={() => confirmarExclusao(tarefa)}
                         className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50"
                       >
                         <Trash2 className="h-4 w-4" />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { Navigate, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Swal from 'sweetalert2';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -32,22 +33,37 @@ export default function Login() {
     setError('');
 
     if (!form.email.trim() || !form.password.trim()) {
-      setError('Preencha e-mail e senha para continuar.');
+      const message = 'Preencha e-mail e senha para continuar.';
+      setError(message);
+      await Swal.fire({ icon: 'warning', title: 'Campos obrigatórios', text: message });
       return;
     }
 
     const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
     if (!emailIsValid) {
-      setError('Informe um e-mail válido.');
+      const message = 'Informe um e-mail válido.';
+      setError(message);
+      await Swal.fire({ icon: 'warning', title: 'E-mail inválido', text: message });
       return;
     }
 
     try {
       setSubmitting(true);
       await login(form.email.trim(), form.password);
+      await Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Login realizado',
+        showConfirmButton: false,
+        timer: 1800,
+        timerProgressBar: true,
+      });
       navigate('/dashboard', { replace: true });
     } catch (submitError) {
-      setError(submitError.message || 'Não foi possível entrar. Tente novamente.');
+      const message = submitError.message || 'Não foi possível entrar. Tente novamente.';
+      setError(message);
+      await Swal.fire({ icon: 'error', title: 'Erro', text: message });
     } finally {
       setSubmitting(false);
     }
