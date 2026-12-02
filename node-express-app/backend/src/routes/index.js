@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../database');
 const { JWT_SECRET } = require('../config/env');
+const auth = require('../middlewares/authMiddleware');
 const { calcularPrioridade, validarData, validarPeso } = require('../prioridade');
 
 const router = express.Router();
@@ -10,22 +11,6 @@ const router = express.Router();
 const clean = (value, max = 255) => {
     if (typeof value !== 'string') return '';
     return value.trim().replace(/[<>]/g, '').replace(/&(?!(?:amp|lt|gt|quot|#\d+|#x[\da-f]+);)/gi, '&amp;').slice(0, max);
-};
-
-const auth = (req, res, next) => {
-    const authHeader = req.headers.authorization || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-
-    if (!token) {
-        return res.status(401).json({ error: 'Token inválido ou ausente.' });
-    }
-
-    try {
-        req.user = jwt.verify(token, JWT_SECRET);
-        return next();
-    } catch (error) {
-        return res.status(401).json({ error: 'Token inválido ou ausente.' });
-    }
 };
 
 const incluirPrioridade = (tarefa) => {
@@ -78,7 +63,10 @@ router.post('/auth/register', async (req, res, next) => {
         }
 
         const result = await db.run('INSERT INTO Usuarios (nome, email, senha) VALUES (?, ?, ?)', [nome, email, await bcrypt.hash(senha, 10)]);
-        res.status(201).json({ token: jwt.sign({ id: result.lastID, nome }, JWT_SECRET), usuario: { id: result.lastID, nome, email } });
+        res.status(201).json({
+            token: jwt.sign({ id: result.lastID, nome }, JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }),
+            usuario: { id: result.lastID, nome, email }
+        });
     } catch (error) {
         if (error.code === 'SQLITE_CONSTRAINT') {
             const constrained = new Error('Email já cadastrado.');
@@ -100,7 +88,10 @@ router.post('/auth/login', async (req, res, next) => {
             throw error;
         }
 
-        res.json({ token: jwt.sign({ id: usuario.id, nome: usuario.nome }, JWT_SECRET), usuario: { id: usuario.id, nome: usuario.nome, email } });
+        res.json({
+            token: jwt.sign({ id: usuario.id, nome: usuario.nome }, JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }),
+            usuario: { id: usuario.id, nome: usuario.nome, email }
+        });
     } catch (error) {
         next(error);
     }

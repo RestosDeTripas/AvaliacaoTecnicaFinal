@@ -59,6 +59,21 @@ Mecanismos implementados:
 - Validação de status apenas como `Pendente` ou `Concluída`.
 - Verificação de que uma disciplina pertence ao usuário autenticado.
 
+### Autenticação e Segurança
+
+- Cadastro e login emitem JWTs assinados com HS256, válidos por 8 horas.
+- O middleware rejeita tokens ausentes, inválidos, expirados e antigos sem a claim de expiração.
+- Senhas são armazenadas como hashes Bcrypt; a senha original não é persistida.
+- O frontend guarda o token no `localStorage` e o envia no cabeçalho `Authorization: Bearer`.
+- Ao receber HTTP 401 em uma chamada autenticada, o frontend limpa o token e os dados do usuário, redireciona ao login e exibe uma notificação. Erros HTTP 400 e 500 não encerram a sessão.
+- Configure `JWT_SECRET` no ambiente com pelo menos 32 caracteres aleatórios. A aplicação não possui uma chave padrão e não inicia sem uma chave válida, inclusive em produção. Gere uma chave com:
+
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+  ```
+
+- Mantenha o valor somente no `.env` local ou no gerenciador de segredos do ambiente de implantação; nunca o inclua no Git ou em respostas/logs.
+
 ## Como executar
 
 ### Pré-requisitos
@@ -79,14 +94,14 @@ Crie o arquivo `.env` na raiz de `node-express-app`:
 
 ```env
 PORT=5000
-JWT_SECRET=troque-esta-chave-em-producao
+JWT_SECRET=
 DATABASE_FILE=./data/tarefas.sqlite
 ```
 
 Variáveis utilizadas:
 
 - `PORT`: porta HTTP do backend. O padrão é `5000`.
-- `JWT_SECRET`: chave usada para assinar e validar tokens JWT.
+- `JWT_SECRET`: chave aleatória de pelo menos 32 caracteres usada para assinar e validar tokens JWT; obrigatória em todos os ambientes.
 - `DATABASE_FILE`: caminho relativo do banco SQLite.
 
 O arquivo `.env` real não deve ser enviado ao Git.
@@ -178,7 +193,9 @@ node-express-app/
 │       ├── database.js
 │       ├── prioridade.js
 │       ├── test-prioridade.js
+│       ├── test-auth.js
 │       ├── config/env.js
+│       ├── middlewares/authMiddleware.js
 │       ├── middlewares/errorMiddleware.js
 │       └── routes/index.js
 ├── frontend/
@@ -204,7 +221,7 @@ Na raiz do projeto:
 npm test
 ```
 
-Esse comando executa `backend/src/test-prioridade.js`.
+Esse comando executa os testes de prioridade e os testes de integração da autenticação, incluindo expiração, rejeição de tokens antigos e isolamento entre usuários.
 
 Para compilar o frontend:
 
@@ -215,6 +232,5 @@ npm run build
 
 ## Segurança operacional
 
-- Nunca utilize `development-only-secret` em produção.
-- Defina um `JWT_SECRET` longo e aleatório no `.env` real.
+- Configure um `JWT_SECRET` aleatório de pelo menos 32 caracteres; a aplicação não fornece chave padrão.
 - Não registre o `.env`, o banco SQLite ou a pasta `node_modules` no Git.

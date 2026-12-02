@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { apiRequest } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -17,6 +19,7 @@ export const useAuth = () => {
 };
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
   const [user, setUser] = useState(() => {
     const storedUser = localStorage.getItem(USER_KEY);
@@ -54,6 +57,27 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(USER_KEY);
     }
   }, [user]);
+
+  useEffect(() => {
+    const handleUnauthorized = (event) => {
+      if (localStorage.getItem(TOKEN_KEY) !== event.detail?.token) return;
+
+      setToken('');
+      setUser(null);
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      navigate('/login', { replace: true });
+      void Swal.fire({
+        icon: 'warning',
+        title: 'Sessão expirada',
+        text: 'Sua sessão expirou. Entre novamente para continuar.',
+        confirmButtonText: 'Ir para o login',
+      });
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [navigate]);
 
   const login = async (email, password) => {
     const response = await apiRequest('/auth/login', {
